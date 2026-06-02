@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مخطط المعادن الثمينة</title>
+    <style>
+        body {
+            background-color: black;
+            color: #ffffff;
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 80px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .chart-container {
+            height: 650px;
+            margin: 20px 0;
+        }
+        footer {
+            text-align: center;
+            padding: 12px;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            border-top: 1px solid #333;
+        }
+        .owner {
+            color: gold;
+            font-size: 1.1em;
+            letter-spacing: 1px;
+            text-shadow: 0 0 5px rgba(255, 215, 0, 0.3);
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        select {
+            background-color: #333;
+            color: #fff;
+            padding: 8px 15px;
+            border: 1px solid gold;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        select:hover {
+            background-color: #444;
+        }
+        .controls label {
+            display: inline-block;
+            margin: 0 6px;
+            font-size: 14px;
+            color: #ccc;
+        }
+        .signal-box {
+            max-width: 1200px;
+            margin: 10px auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 10px;
+        }
+        .signal-card {
+            background: #111;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 10px 12px;
+            text-align: center;
+        }
+        .signal-card .title { color: #888; font-size: 12px; }
+        .signal-card .value { font-size: 18px; font-weight: bold; margin-top: 4px; }
+        .up { color: #4CAF50; }
+        .down { color: #FF5252; }
+        .neutral { color: #FFD700; }
+        .disclaimer {
+            max-width: 1200px;
+            margin: 14px auto 0;
+            font-size: 12px;
+            color: #777;
+            text-align: center;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 style="text-align: center; color: gold;">مخطط المعادن الثمينة</h1>
+        <div class="controls">
+            <select id="symbolSelector" onchange="changeSymbol()">
+                <option value="TVC:GOLD">الذهب</option>
+                <option value="TVC:SILVER">الفضة</option>
+            </select>
+            <select id="predictionType" onchange="changePredictionType()" style="margin-right: 10px;">
+                <option value="channel">القناة السعرية</option>
+                <option value="prediction">التنبؤ الرقمي</option>
+            </select>
+            <label>الفاصل الزمني:
+                <select id="intervalSelector" onchange="changeInterval()">
+                    <option value="60">ساعة</option>
+                    <option value="240">4 ساعات</option>
+                    <option value="D" selected>يومي</option>
+                    <option value="W">أسبوعي</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="chart-container">
+            <!-- TradingView Widget BEGIN -->
+            <div class="tradingview-widget-container">
+                <div id="tradingview_chart"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+                <script type="text/javascript">
+                    let widget;
+                    let currentPredictionType = localStorage.getItem('predictionType') || 'channel';
+                    let currentInterval = localStorage.getItem('chartInterval') || 'D';
+
+                    function initWidget(symbol) {
+                        const studies = currentPredictionType === 'channel'
+                            ? ["Volume@tv-basicstudies", "LinearRegression@tv-basicstudies"]
+                            : [
+                                // الأساس
+                                "Volume@tv-basicstudies",
+                                "PRED@tv-basicstudies",
+                                // مستويات الدعم والمقاومة
+                                "PivotPointsCamarilla@tv-basicstudies",
+                                "PivotPointsHighLow@tv-basicstudies",
+                                // الاتجاه
+                                "SuperTrend@tv-basicstudies",
+                                "LinearRegression@tv-basicstudies", // القناة السعرية مدمجة
+                                "MAExp@tv-basicstudies",          // EMA سريع
+                                "MAExp@tv-basicstudies",          // EMA بطيء
+                                "IchimokuCloud@tv-basicstudies",  // سحابة إيشيموكو
+                                "VWAP@tv-basicstudies",           // السعر المرجح بالحجم - مرجع الدخول
+                                // التقلب والزخم (لوحات سفلية)
+                                "BB@tv-basicstudies",
+                                "RSI@tv-basicstudies",
+                                "MACD@tv-basicstudies",
+                                "Stochastic@tv-basicstudies",     // توقيت الدخول الدقيق
+                                "MF@tv-basicstudies",             // مؤشر تدفق الأموال
+                                "ATR@tv-basicstudies"
+                              ];
+
+                        const studiesOverrides = currentPredictionType === 'channel'
+                            ? {
+                                "linear regression.upperDeviation": 1,
+                                "linear regression.lowerDeviation": 1,
+                                "linear regression.extendLines": true,
+                                "linear regression.source": "close",
+                                "linear regression.linewidth": 2
+                              }
+                            : {
+                                // التنبؤ الرقمي - زيادة طول العينة لتنعيم الضجيج
+                                "PRED.color.0": "#2196F3",
+                                "PRED.color.1": "#FF5252",
+                                "PRED.source": "hlc3",
+                                "PRED.length": 34,
+                                "PRED.offset": 8,
+                                // مستويات كاماريلا للدعم والمقاومة
+                                "PivotPointsCamarilla.color.h1": "#FF5252",
+                                "PivotPointsCamarilla.color.h2": "#FF7043",
+                                "PivotPointsCamarilla.color.h3": "#FFAB91",
+                                "PivotPointsCamarilla.color.h4": "#FFCCBC",
+                                "PivotPointsCamarilla.color.l1": "#4CAF50",
+                                "PivotPointsCamarilla.color.l2": "#8BC34A",
+                                "PivotPointsCamarilla.color.l3": "#CDDC39",
+                                "PivotPointsCamarilla.color.l4": "#DCE775",
+                                "PivotPointsCamarilla.color.pivot": "#FFD700",
+                                "PivotPointsCamarilla.line.style": 0,
+                                "PivotPointsCamarilla.line.width": 2,
+                                "PivotPointsCamarilla.showLabels": true,
+                                // مستويات القمم والقيعان
+                                "PivotPointsHighLow.color.high": "#FF4081",
+                                "PivotPointsHighLow.color.low": "#00BCD4",
+                                "PivotPointsHighLow.line.style": 2,
+                                "PivotPointsHighLow.line.width": 1,
+                                "PivotPointsHighLow.showLabels": true,
+                                // سوبر ترند مضبوط لتقليل الإشارات الكاذبة
+                                "SuperTrend.color.down": "#4CAF50",
+                                "SuperTrend.color.up": "#FF5252",
+                                "SuperTrend.factor": 3,
+                                "SuperTrend.period": 10,
+                                "SuperTrend.linewidth": 2,
+                                "SuperTrend.plotArrows": true,
+                                // القناة السعرية مدمجة مع باقي المؤشرات
+                                "linear regression.upperDeviation": 2,
+                                "linear regression.lowerDeviation": 2,
+                                "linear regression.extendLines": true,
+                                "linear regression.source": "close",
+                                "linear regression.linewidth": 2
+                              };
+
+                        // ضبط متوسطين متحركين (سريع/بطيء) لتأكيد الاتجاه
+                        const studiesInputs = currentPredictionType === 'prediction'
+                            ? [
+                                { id: "MAExp@tv-basicstudies", inputs: { length: 50 } },
+                                { id: "MAExp@tv-basicstudies", inputs: { length: 200 } },
+                                { id: "RSI@tv-basicstudies", inputs: { length: 14 } },
+                                { id: "BB@tv-basicstudies", inputs: { length: 20, stdDev: 2 } }
+                              ]
+                            : [];
+
+                        widget = new TradingView.widget({
+                            "width": "100%",
+                            "height": "100%",
+                            "symbol": symbol,
+                            "interval": currentInterval,
+                            "timezone": "Asia/Riyadh",
+                            "theme": "dark",
+                            "style": "1",
+                            "locale": "ar",
+                            "toolbar_bg": "#f1f3f6",
+                            "enable_publishing": false,
+                            "allow_symbol_change": false,
+                            "container_id": "tradingview_chart",
+                            "save_image": false,
+                            "studies": studies,
+                            "studies_overrides": studiesOverrides,
+                            "studies_inputs": studiesInputs,
+                            "saved_data": JSON.parse(localStorage.getItem('chartSettings') || 'null'),
+                            "auto_save_delay": 5,
+                            "drawings_access": { "type": "all" },
+                            "disabled_features": ["header_symbol_search"]
+                        });
+                    }
+
+                    function reload() {
+                        const symbol = document.getElementById('symbolSelector').value;
+                        if (widget) { widget.remove(); }
+                        initWidget(symbol);
+                    }
+
+                    function changeSymbol() {
+                        localStorage.setItem('selectedSymbol', document.getElementById('symbolSelector').value);
+                        reload();
+                        if (typeof autoTimer !== 'undefined' && autoTimer) autoRunOnce();
+                    }
+
+                    function changePredictionType() {
+                        currentPredictionType = document.getElementById('predictionType').value;
+                        localStorage.setItem('predictionType', currentPredictionType);
+                        reload();
+                    }
+
+                    function changeInterval() {
+                        currentInterval = document.getElementById('intervalSelector').value;
+                        localStorage.setItem('chartInterval', currentInterval);
+                        reload();
+                        if (typeof autoTimer !== 'undefined' && autoTimer) autoRunOnce();
+                    }
+
+                    // استعادة الإعدادات المحفوظة
+                    const savedSymbol = localStorage.getItem('selectedSymbol') || 'TVC:GOLD';
+                    const savedPredictionType = localStorage.getItem('predictionType') || 'channel';
+                    const savedInterval = localStorage.getItem('chartInterval') || 'D';
+                    document.getElementById('symbolSelector').value = savedSymbol;
+                    document.getElementById('predictionType').value = savedPredictionType;
+                    document.getElementById('intervalSelector').value = savedInterval;
+                    currentPredictionType = savedPredictionType;
+                    currentInterval = savedInterval;
+                    initWidget(savedSymbol);
+                </script>
+            </div>
+            <!-- TradingView Widget END -->
+        </div>
+
+        <!-- ===== محرّك مناطق الدخول الدقيقة (Confluence Scoring) ===== -->
+        <div id="entryEngine" style="max-width:1200px;margin:24px auto;background:#0b0b0b;border:1px solid #333;border-radius:12px;padding:18px;">
+            <h2 style="color:gold;text-align:center;margin:0 0 4px;">محرّك مناطق الدخول الدقيقة</h2>
+            <p style="text-align:center;color:#999;font-size:13px;margin:0 0 12px;">
+                يعمل تلقائيًا: يجلب الأسعار الحية ويحسب كل المؤشرات بنفسه ثم يعطي درجة توافق (0–100) ومنطقة الدخول والأهداف ووقف الخسارة. يمكنك أيضًا الضبط يدويًا.
+            </p>
+            <div style="text-align:center;margin-bottom:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center;">
+                <button id="autoBtn" onclick="toggleAuto()" style="background:#4CAF50;color:#000;border:none;padding:9px 22px;border-radius:6px;font-size:15px;font-weight:bold;cursor:pointer;">▶ تشغيل تلقائي</button>
+                <button onclick="autoRunOnce()" style="background:#222;color:#fff;border:1px solid #555;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;">تحديث الآن</button>
+                <span id="autoStatus" style="color:#888;font-size:13px;"></span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;">
+                <div class="field"><label>الاتجاه العام (EMA50 مقابل EMA200)</label>
+                    <select id="f_trend">
+                        <option value="up">صاعد (السعر فوق EMA200)</option>
+                        <option value="down">هابط (السعر تحت EMA200)</option>
+                        <option value="flat">عرضي / غير واضح</option>
+                    </select></div>
+
+                <div class="field"><label>سحابة إيشيموكو</label>
+                    <select id="f_ichi">
+                        <option value="above">السعر فوق السحابة</option>
+                        <option value="below">السعر تحت السحابة</option>
+                        <option value="inside">داخل السحابة</option>
+                    </select></div>
+
+                <div class="field"><label>سوبر ترند</label>
+                    <select id="f_super">
+                        <option value="up">إشارة شراء (أخضر)</option>
+                        <option value="down">إشارة بيع (أحمر)</option>
+                    </select></div>
+
+                <div class="field"><label>RSI (14)</label>
+                    <input id="f_rsi" type="number" value="50" min="0" max="100" step="1"></div>
+
+                <div class="field"><label>ستوكاستيك</label>
+                    <select id="f_stoch">
+                        <option value="oversold_up">تشبع بيعي + تقاطع صاعد</option>
+                        <option value="overbought_down">تشبع شرائي + تقاطع هابط</option>
+                        <option value="mid">في المنتصف</option>
+                    </select></div>
+
+                <div class="field"><label>MACD</label>
+                    <select id="f_macd">
+                        <option value="bull">تقاطع إيجابي / هيستوغرام صاعد</option>
+                        <option value="bear">تقاطع سلبي / هيستوغرام هابط</option>
+                    </select></div>
+
+                <div class="field"><label>تدفق الأموال (MFI)</label>
+                    <select id="f_mfi">
+                        <option value="in">دخول سيولة (صاعد)</option>
+                        <option value="out">خروج سيولة (هابط)</option>
+                        <option value="neutral">محايد</option>
+                    </select></div>
+
+                <div class="field"><label>القناة السعرية (Linear Regression)</label>
+                    <select id="f_linreg">
+                        <option value="up_lower">قناة صاعدة + السعر قرب القاع (دخول مثالي)</option>
+                        <option value="up_upper">قناة صاعدة + السعر قرب القمة</option>
+                        <option value="down_upper">قناة هابطة + السعر قرب القمة (بيع مثالي)</option>
+                        <option value="down_lower">قناة هابطة + السعر قرب القاع</option>
+                        <option value="mid">في منتصف القناة / غير واضح</option>
+                    </select></div>
+
+                <div class="field"><label>الموقع من بولينجر/VWAP</label>
+                    <select id="f_pos">
+                        <option value="lower">قرب الحد السفلي / تحت VWAP</option>
+                        <option value="upper">قرب الحد العلوي / فوق VWAP</option>
+                        <option value="mid">حول المتوسط</option>
+                    </select></div>
+
+                <div class="field"><label>قرب مستوى دعم/مقاومة (كاماريلا)</label>
+                    <select id="f_pivot">
+                        <option value="support">عند دعم قوي (L3/L4)</option>
+                        <option value="resistance">عند مقاومة قوية (H3/H4)</option>
+                        <option value="none">لا يوجد قرب مستوى</option>
+                    </select></div>
+
+                <div class="field"><label>السعر الحالي</label>
+                    <input id="f_price" type="number" value="0" step="0.01" placeholder="مثال: 2350"></div>
+
+                <div class="field"><label>ATR (للأهداف ووقف الخسارة)</label>
+                    <input id="f_atr" type="number" value="0" step="0.01" placeholder="مثال: 25"></div>
+            </div>
+
+            <div style="text-align:center;margin-top:18px;">
+                <button onclick="calcEntry()" style="background:gold;color:#000;border:none;padding:10px 26px;border-radius:6px;font-size:16px;font-weight:bold;cursor:pointer;">احسب منطقة الدخول</button>
+            </div>
+
+            <div id="entryResult" style="margin-top:18px;"></div>
+        </div>
+
+        <style>
+            #entryEngine .field { display:flex; flex-direction:column; gap:5px; }
+            #entryEngine label { color:#bbb; font-size:13px; }
+            #entryEngine select, #entryEngine input {
+                background:#1a1a1a; color:#fff; border:1px solid #444; border-radius:6px; padding:7px; font-size:14px;
+            }
+            .gauge { height:14px; border-radius:7px; background:#222; overflow:hidden; margin:8px 0; }
+            .gauge > div { height:100%; transition:width .4s; }
+            .res-card { background:#111; border:1px solid #333; border-radius:8px; padding:12px; }
+        </style>
+
+        <script>
+            function calcEntry() {
+                const v = id => document.getElementById(id).value;
+                const num = id => parseFloat(document.getElementById(id).value) || 0;
+
+                // الأوزان (مجموعها 100) — مبنية على أهمية كل عامل في دقة الدخول
+                let bull = 0, bear = 0;
+                const W = { trend:18, linreg:16, ichi:12, super:14, rsi:8, stoch:8, macd:10, mfi:5, pos:5, pivot:4 };
+
+                // القناة السعرية (Linear Regression) — اتجاه القناة + موقع السعر داخلها
+                const lr = v('f_linreg');
+                if (lr==='up_lower') bull+=W.linreg;                 // أقوى دخول شراء
+                else if (lr==='down_upper') bear+=W.linreg;          // أقوى دخول بيع
+                else if (lr==='up_upper') { bull+=W.linreg*0.4; }    // اتجاه صاعد لكن السعر مرتفع
+                else if (lr==='down_lower') { bear+=W.linreg*0.4; }
+
+                // الاتجاه
+                if (v('f_trend')==='up') bull+=W.trend; else if (v('f_trend')==='down') bear+=W.trend;
+                // إيشيموكو
+                if (v('f_ichi')==='above') bull+=W.ichi; else if (v('f_ichi')==='below') bear+=W.ichi;
+                // سوبر ترند
+                if (v('f_super')==='up') bull+=W.super; else bear+=W.super;
+                // RSI
+                const rsi=num('f_rsi');
+                if (rsi<35) bull+=W.rsi; else if (rsi>65) bear+=W.rsi; else { bull+=W.rsi*0.3; bear+=W.rsi*0.3; }
+                // ستوكاستيك
+                if (v('f_stoch')==='oversold_up') bull+=W.stoch; else if (v('f_stoch')==='overbought_down') bear+=W.stoch;
+                // MACD
+                if (v('f_macd')==='bull') bull+=W.macd; else bear+=W.macd;
+                // تدفق الأموال
+                if (v('f_mfi')==='in') bull+=W.mfi; else if (v('f_mfi')==='out') bear+=W.mfi;
+                // الموقع
+                if (v('f_pos')==='lower') bull+=W.pos; else if (v('f_pos')==='upper') bear+=W.pos;
+                // المستوى
+                if (v('f_pivot')==='support') bull+=W.pivot; else if (v('f_pivot')==='resistance') bear+=W.pivot;
+
+                const net = bull - bear;            // -100..100
+                const score = Math.round(Math.abs(net)); // قوة الإشارة
+                const dir = net > 0 ? 'شراء' : (net < 0 ? 'بيع' : 'محايد');
+                const isBuy = net > 0;
+
+                // قرار الدخول حسب قوة التوافق
+                let verdict, color;
+                if (score >= 70) { verdict = 'منطقة دخول قوية ✅ ('+dir+')'; color = isBuy?'#4CAF50':'#FF5252'; }
+                else if (score >= 50) { verdict = 'دخول محتمل بحذر ⚠️ ('+dir+')'; color = '#FFD700'; }
+                else { verdict = 'لا تدخل — التوافق ضعيف ⛔'; color = '#888'; }
+
+                // الأهداف ووقف الخسارة عبر ATR (نسب مخاطرة/عائد)
+                const price = num('f_price'), atr = num('f_atr');
+                let levels = '';
+                if (price > 0 && atr > 0 && score >= 50) {
+                    const sl  = isBuy ? price - 1.5*atr : price + 1.5*atr;   // وقف 1.5 ATR
+                    const tp1 = isBuy ? price + 1.5*atr : price - 1.5*atr;   // هدف 1 = 1:1
+                    const tp2 = isBuy ? price + 3.0*atr : price - 3.0*atr;   // هدف 2 = 1:2
+                    const tp3 = isBuy ? price + 4.5*atr : price - 4.5*atr;   // هدف 3 = 1:3
+                    const zLo = isBuy ? price - 0.5*atr : price;
+                    const zHi = isBuy ? price : price + 0.5*atr;
+                    levels = `
+                      <div class="res-card" style="margin-top:10px;">
+                        <div style="color:gold;font-weight:bold;margin-bottom:8px;">الخطة التنفيذية (محسوبة من ATR)</div>
+                        <div>منطقة الدخول المثلى: <b>${zLo.toFixed(2)} – ${zHi.toFixed(2)}</b></div>
+                        <div>وقف الخسارة: <b style="color:#FF5252;">${sl.toFixed(2)}</b> (1.5×ATR)</div>
+                        <div>الهدف 1: <b style="color:#4CAF50;">${tp1.toFixed(2)}</b> — مخاطرة/عائد 1:1</div>
+                        <div>الهدف 2: <b style="color:#4CAF50;">${tp2.toFixed(2)}</b> — 1:2</div>
+                        <div>الهدف 3: <b style="color:#4CAF50;">${tp3.toFixed(2)}</b> — 1:3</div>
+                        <div style="color:#888;font-size:12px;margin-top:6px;">اقتراح: أغلق 50٪ عند الهدف 1 وحرّك الوقف للتعادل.</div>
+                      </div>`;
+                } else if (score >= 50) {
+                    levels = `<p style="color:#888;font-size:13px;margin-top:8px;">أدخل السعر الحالي وقيمة ATR لحساب الأهداف ووقف الخسارة.</p>`;
+                }
+
+                document.getElementById('entryResult').innerHTML = `
+                  <div class="res-card">
+                    <div style="font-size:20px;font-weight:bold;color:${color};text-align:center;">${verdict}</div>
+                    <div style="text-align:center;color:#999;margin:6px 0;">قوة التوافق: <b style="color:#fff;">${score}/100</b> &nbsp;|&nbsp; شراء ${Math.round(bull)} ضد بيع ${Math.round(bear)}</div>
+                    <div class="gauge"><div style="width:${score}%;background:${color};"></div></div>
+                  </div>
+                  ${levels}`;
+            }
+        </script>
+
+        <script>
+        /* ===== المحرّك الذاتي: جلب الأسعار + حساب المؤشرات تلقائيًا ===== */
+        let autoTimer = null;
+
+        // ====== مصادر البيانات ======
+        // الذهب: Binance (PAXG ≈ السعر الفوري) — سريع ويدعم CORS.
+        // الفضة + احتياطي الذهب: Yahoo Finance عبر بروكسي CORS.
+        function binanceInterval() {
+            const m = { '60':'1h', '240':'4h', 'D':'1d', 'W':'1w' };
+            return m[document.getElementById('intervalSelector').value] || '1d';
+        }
+
+        // جلب من Binance (للذهب)
+        async function fetchBinance() {
+            const intv = binanceInterval();
+            const urls = [
+                `https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=${intv}&limit=400`,
+                `https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=${intv}&limit=400`
+            ];
+            for (const u of urls) {
+                try { const r = await fetch(u); if (r.ok) { const d = await r.json();
+                    if (Array.isArray(d) && d.length>50)
+                        return { o:d.map(k=>+k[1]), h:d.map(k=>+k[2]), l:d.map(k=>+k[3]), c:d.map(k=>+k[4]), v:d.map(k=>+k[5]) };
+                } } catch(e){}
+            }
+            return null;
+        }
+
+        // جلب من Yahoo Finance عبر بروكسيات CORS (للفضة وكاحتياطي للذهب)
+        async function fetchYahoo(ysym) {
+            const iv = document.getElementById('intervalSelector').value;
+            const map = { '60':{interval:'60m',range:'1mo',res:1}, '240':{interval:'60m',range:'3mo',res:4},
+                          'D':{interval:'1d',range:'2y',res:1}, 'W':{interval:'1wk',range:'10y',res:1} };
+            const cfg = map[iv] || map['D'];
+            const yurl = `https://query1.finance.yahoo.com/v8/finance/chart/${ysym}?interval=${cfg.interval}&range=${cfg.range}`;
+            const proxies = [
+                u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+                u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+                u => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(u)}`
+            ];
+            for (const p of proxies) {
+                try {
+                    const r = await fetch(p(yurl)); if (!r.ok) continue;
+                    const j = await r.json(); const res = j?.chart?.result?.[0]; if (!res) continue;
+                    const q = res.indicators.quote[0]; const t = res.timestamp || [];
+                    let o=[],h=[],l=[],c=[],v=[];
+                    for (let i=0;i<t.length;i++){ if(q.close[i]==null) continue;
+                        o.push(q.open[i]); h.push(q.high[i]); l.push(q.low[i]); c.push(q.close[i]); v.push(q.volume[i]||0); }
+                    if (c.length<50) continue;
+                    if (cfg.res>1) return resample({o,h,l,c,v}, cfg.res);
+                    return {o,h,l,c,v};
+                } catch(e){}
+            }
+            return null;
+        }
+
+        // تجميع الشموع (مثلاً 60د → 4 ساعات)
+        function resample(d, n) {
+            const o=[],h=[],l=[],c=[],v=[];
+            for (let i=0;i<d.c.length;i+=n){ const e=Math.min(i+n,d.c.length);
+                o.push(d.o[i]); h.push(Math.max(...d.h.slice(i,e))); l.push(Math.min(...d.l.slice(i,e)));
+                c.push(d.c[e-1]); v.push(d.v.slice(i,e).reduce((x,y)=>x+y,0)); }
+            return {o,h,l,c,v};
+        }
+
+        async function getCandles() {
+            const sym = document.getElementById('symbolSelector').value;
+            if (sym === 'TVC:SILVER') {
+                return await fetchYahoo('SI=F') || await fetchYahoo('SLV');
+            }
+            return await fetchBinance() || await fetchYahoo('GC=F');
+        }
+
+        // --- دوال حساب المؤشرات ---
+        function ema(arr, p) {
+            const k = 2/(p+1); let e = arr[0]; const out=[e];
+            for (let i=1;i<arr.length;i++){ e = arr[i]*k + e*(1-k); out.push(e);} return out;
+        }
+        function sma(arr,p){ const out=[]; for(let i=0;i<arr.length;i++){ if(i<p-1){out.push(null);continue;} let s=0; for(let j=i-p+1;j<=i;j++)s+=arr[j]; out.push(s/p);} return out; }
+        function rsi(close,p=14){
+            let g=0,l=0; for(let i=1;i<=p;i++){const d=close[i]-close[i-1]; if(d>=0)g+=d; else l-=d;}
+            g/=p; l/=p; let rs=l===0?100:g/l; const out=Array(p).fill(null); out[p]=100-100/(1+rs);
+            for(let i=p+1;i<close.length;i++){const d=close[i]-close[i-1]; const gg=d>0?d:0, ll=d<0?-d:0;
+                g=(g*(p-1)+gg)/p; l=(l*(p-1)+ll)/p; rs=l===0?100:g/l; out.push(100-100/(1+rs));}
+            return out;
+        }
+        function macd(close){
+            const f=ema(close,12), s=ema(close,26); const line=close.map((_,i)=>f[i]-s[i]);
+            const sig=ema(line,9); const hist=line.map((_,i)=>line[i]-sig[i]); return {line,sig,hist};
+        }
+        function stoch(h,l,c,p=14,k=3){
+            const raw=[]; for(let i=0;i<c.length;i++){ if(i<p-1){raw.push(null);continue;}
+                let hi=-1e9,lo=1e9; for(let j=i-p+1;j<=i;j++){hi=Math.max(hi,h[j]);lo=Math.min(lo,l[j]);}
+                raw.push(hi===lo?50:100*(c[i]-lo)/(hi-lo)); }
+            const kArr=[]; for(let i=0;i<raw.length;i++){ if(i<p-1+k-1){kArr.push(null);continue;}
+                let s=0; for(let j=i-k+1;j<=i;j++)s+=raw[j]; kArr.push(s/k);}
+            const dArr=[]; for(let i=0;i<kArr.length;i++){ if(i<p-1+2*(k-1)){dArr.push(null);continue;}
+                let s=0,n=0; for(let j=i-k+1;j<=i;j++){if(kArr[j]!=null){s+=kArr[j];n++;}} dArr.push(n?s/n:null);}
+            return {k:kArr,d:dArr};
+        }
+        function atr(h,l,c,p=14){
+            const tr=[h[0]-l[0]]; for(let i=1;i<c.length;i++){tr.push(Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1])));}
+            const out=Array(p).fill(null); let a=tr.slice(0,p).reduce((x,y)=>x+y,0)/p; out[p-1]=a;
+            for(let i=p;i<tr.length;i++){a=(a*(p-1)+tr[i])/p; out.push(a);} return out;
+        }
+        function boll(close,p=20,m=2){ const ma=sma(close,p); const out=[];
+            for(let i=0;i<close.length;i++){ if(i<p-1){out.push(null);continue;} let s=0;
+                for(let j=i-p+1;j<=i;j++)s+=Math.pow(close[j]-ma[i],2); const sd=Math.sqrt(s/p);
+                out.push({mid:ma[i],up:ma[i]+m*sd,low:ma[i]-m*sd});} return out;
+        }
+        function mfi(h,l,c,vol,p=14){
+            const tp=c.map((_,i)=>(h[i]+l[i]+c[i])/3); const out=Array(p).fill(null);
+            for(let i=p;i<c.length;i++){ let pos=0,neg=0;
+                for(let j=i-p+1;j<=i;j++){ const raw=tp[j]*vol[j];
+                    if(tp[j]>tp[j-1])pos+=raw; else if(tp[j]<tp[j-1])neg+=raw;}
+                out.push(neg===0?100:100-100/(1+pos/neg));} return out;
+        }
+        function ichimoku(h,l){
+            const n=h.length; const conv=mid(9),base=mid(26);
+            function mid(p){const o=[];for(let i=0;i<n;i++){if(i<p-1){o.push(null);continue;}
+                let hi=-1e9,lo=1e9;for(let j=i-p+1;j<=i;j++){hi=Math.max(hi,h[j]);lo=Math.min(lo,l[j]);}o.push((hi+lo)/2);}return o;}
+            const spanA=conv.map((c,i)=>c!=null&&base[i]!=null?(c+base[i])/2:null);
+            const spanB=mid(52);
+            return {spanA:spanA[n-1],spanB:spanB[n-1]};
+        }
+        function superTrend(h,l,c,p=10,mult=3){
+            const a=atr(h,l,c,p); let dir=1, prevUpper=0, prevLower=0, st=0;
+            for(let i=p;i<c.length;i++){ const hl2=(h[i]+l[i])/2;
+                let up=hl2+mult*a[i], lo=hl2-mult*a[i];
+                up = (i>p && up<prevUpper && c[i-1]<=prevUpper)?up:Math.min(up,prevUpper||up);
+                lo = (i>p && lo>prevLower && c[i-1]>=prevLower)?lo:Math.max(lo,prevLower||lo);
+                if(c[i]>prevUpper) dir=1; else if(c[i]<prevLower) dir=-1;
+                prevUpper=up; prevLower=lo; st=dir;}
+            return st; // 1 شراء، -1 بيع
+        }
+        function camarilla(h,l,c){ const r=h-l; return {
+            h4:c+r*1.1/2, h3:c+r*1.1/4, l3:c-r*1.1/4, l4:c-r*1.1/2 }; }
+
+        // قناة الانحدار الخطي (Linear Regression Channel) على آخر N شمعة
+        function linReg(close, N=100, dev=2) {
+            const n = Math.min(N, close.length);
+            const y = close.slice(close.length - n);
+            let sx=0, sy=0, sxy=0, sxx=0;
+            for (let i=0;i<n;i++){ sx+=i; sy+=y[i]; sxy+=i*y[i]; sxx+=i*i; }
+            const slope = (n*sxy - sx*sy) / (n*sxx - sx*sx);
+            const intercept = (sy - slope*sx) / n;
+            let ss=0; for (let i=0;i<n;i++){ const e=y[i]-(slope*i+intercept); ss+=e*e; }
+            const sd = Math.sqrt(ss/n);
+            const mid = slope*(n-1) + intercept;        // قيمة الخط عند آخر شمعة
+            const price = y[n-1];
+            const pos = sd>0 ? (price - mid)/(dev*sd) : 0; // -1 قاع .. +1 قمة
+            return { slope, up: mid+dev*sd, low: mid-dev*sd, mid, pos };
+        }
+
+        async function autoRunOnce() {
+            const st = document.getElementById('autoStatus');
+            const isSilver = document.getElementById('symbolSelector').value === 'TVC:SILVER';
+            st.textContent = '⏳ جاري جلب بيانات '+(isSilver?'الفضة':'الذهب')+'...'; st.style.color='#888';
+            const candles = await getCandles();
+            if(!candles || !candles.c || candles.c.length<50){
+                st.innerHTML = '⚠️ تعذّر جلب بيانات السوق آليًا — استخدم الإدخال اليدوي.';
+                st.style.color='#FFAB91'; return;
+            }
+            const o=candles.o, h=candles.h, l=candles.l, c=candles.c, v=candles.v;
+            const last=c.length-1, price=c[last];
+
+            const e50=ema(c,50), e200=ema(c,200), R=rsi(c), M=macd(c),
+                  S=stoch(h,l,c), A=atr(h,l,c), B=boll(c), F=mfi(h,l,c,v),
+                  I=ichimoku(h,l), ST=superTrend(h,l,c), LR=linReg(c,100,2);
+            const prev=last-1; // اليوم المكتمل السابق لحساب كاماريلا
+            const cam=camarilla(h[prev],l[prev],c[prev]);
+
+            // --- تعبئة الحقول تلقائيًا ---
+            const set=(id,val)=>document.getElementById(id).value=val;
+            set('f_trend', price>e200[last]? 'up' : (price<e200[last]?'down':'flat'));
+            const sA=I.spanA, sB=I.spanB, top=Math.max(sA,sB), bot=Math.min(sA,sB);
+            set('f_ichi', price>top?'above':(price<bot?'below':'inside'));
+            set('f_super', ST>0?'up':'down');
+            // القناة السعرية: اتجاه (الميل) + موقع السعر داخلها
+            const lrUp = LR.slope>0; const nearLow = LR.pos<-0.4; const nearHigh = LR.pos>0.4;
+            set('f_linreg', lrUp ? (nearLow?'up_lower':(nearHigh?'up_upper':'mid'))
+                                 : (nearHigh?'down_upper':(nearLow?'down_lower':'mid')));
+            set('f_rsi', Math.round(R[last]));
+            const kNow=S.k[last], kPrev=S.k[last-1];
+            set('f_stoch', (kNow<25&&kNow>kPrev)?'oversold_up':((kNow>75&&kNow<kPrev)?'overbought_down':'mid'));
+            set('f_macd', M.hist[last]>M.hist[last-1] && M.line[last]>M.sig[last]?'bull':'bear');
+            set('f_mfi', F[last]>55?'in':(F[last]<45?'out':'neutral'));
+            const bb=B[last];
+            set('f_pos', price<=bb.low*1.005?'lower':(price>=bb.up*0.995?'upper':'mid'));
+            set('f_pivot', price<=cam.l3?'support':(price>=cam.h3?'resistance':'none'));
+            set('f_price', price.toFixed(2));
+            set('f_atr', A[last].toFixed(2));
+
+            calcEntry();
+            const now=new Date().toLocaleTimeString('ar-EG');
+            st.innerHTML = `✅ تحديث تلقائي — السعر ${price.toFixed(2)} | ${now}`;
+            st.style.color='#4CAF50';
+        }
+
+        function toggleAuto(){
+            const btn=document.getElementById('autoBtn');
+            if(autoTimer){ clearInterval(autoTimer); autoTimer=null;
+                btn.textContent='▶ تشغيل تلقائي'; btn.style.background='#4CAF50';
+            } else {
+                autoRunOnce(); autoTimer=setInterval(autoRunOnce, 60000); // كل دقيقة
+                btn.textContent='⏸ إيقاف التلقائي'; btn.style.background='#FF7043';
+            }
+        }
+        // تشغيل تلقائي عند فتح الصفحة
+        window.addEventListener('load', ()=>setTimeout(()=>{ if(!autoTimer) toggleAuto(); }, 1200));
+        </script>
+
+        <p class="disclaimer">
+            وضع «التنبؤ الرقمي» يعتمد على توافق عدة مؤشرات (الاتجاه + الزخم + التقلب + مستويات الدعم والمقاومة)
+            لرفع دقة الإشارة. الإشارة الأقوى تكون عند اتفاق أغلب المؤشرات معاً.
+            ملاحظة: لا يوجد تنبؤ مضمون 100٪؛ هذه أدوات تحليل فني مساعدة لاتخاذ القرار وليست توصية استثمارية.
+        </p>
+    </div>
+
+    <footer>
+        <div class="owner">المالك: عبدالمحسن</div>
+    </footer>
+</body>
+</html>
