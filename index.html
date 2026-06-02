@@ -673,6 +673,58 @@
         </p>
     </div>
 
+    <!-- ===== مشاركة التطبيق وروابطه ===== -->
+    <div class="share-box">
+        <a class="share-btn web" href="https://goldindex1.netlify.app/" target="_blank" rel="noopener">🌐 فتح الموقع</a>
+        <a class="share-btn apk" href="https://www.appcreator24.com/app4065289-jeibn2" target="_blank" rel="noopener">📲 تحميل تطبيق أندرويد APK</a>
+        <button class="share-btn share" onclick="shareApp()">🔗 مشاركة التطبيق</button>
+    </div>
+
+    <style>
+        .share-box {
+            max-width: 1200px;
+            margin: 26px auto 90px;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .share-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 12px 22px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: transform .15s, box-shadow .15s;
+        }
+        .share-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(255,215,0,.25); }
+        .share-btn.web  { background: #1a1a1a; color: gold; border-color: gold; }
+        .share-btn.apk  { background: linear-gradient(135deg,#FFD700,#FFA000); color: #000; }
+        .share-btn.share{ background: #222; color: #fff; border-color: #555; }
+    </style>
+
+    <script>
+        async function shareApp() {
+            const data = {
+                title: 'مخطط المعادن الثمينة',
+                text: 'تطبيق مخطط المعادن الثمينة مع التنبؤ الرقمي ومحرّك مناطق الدخول — للمالك عبدالمحسن',
+                url: 'https://goldindex1.netlify.app/'
+            };
+            try {
+                if (navigator.share) { await navigator.share(data); return; }
+                await navigator.clipboard.writeText(data.text + '\n' + data.url);
+                alert('تم نسخ رابط التطبيق ✅\n' + data.url);
+            } catch (e) {
+                prompt('انسخ رابط التطبيق:', data.url);
+            }
+        }
+    </script>
+
     <footer>
         <div class="owner">المالك: عبدالمحسن</div>
     </footer>
